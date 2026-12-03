@@ -413,4 +413,142 @@ public class TransactionControllerTest {
         verifyNoInteractions(transactionService);
 
     }
+
+    //Test 13: Test whether the GlobalExceptionHandler class correctly converts IllegalArgumentException into HTTP 400.
+    @Test
+    void testCreateTransactionWithSameSourceAndDestinationAccount() throws Exception
+    {
+        //Step 1: Arrange -- Build the request body that we will send
+        TransactionCreateRequestDto requestDto = new TransactionCreateRequestDto();
+
+        //The money comes from account 1.
+        requestDto.setFromAccountId(1L);
+        //The money also goes to the same account.
+        //Sending money to the same account makes no sense.
+        requestDto.setToAccountId(1L);
+
+        //The amount is 500.00.
+        requestDto.setAmount(new BigDecimal("500.00"));
+
+        //A short note for the transfer.
+        requestDto.setDescription("Invalid self transfer");
+
+        //Fake setup: When the service is called, pretend it says no.
+        //It throws an error with a message that explains the problem.
+        when(transactionService.createTransaction(any(TransactionCreateRequestDto.class)))
+                .thenThrow(new IllegalArgumentException("Source and destination accounts cannot be the same"));
+
+        //Step 2 and 3: Act & Assert
+        //Send the request and check the answer.
+        //The body is the request object turned into JSON text.
+        mockMvc.perform(post("/api/transactions/createTransaction")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(requestDto)))
+
+                //The server should answer "BAD REQUEST" (HTTP 400)
+                .andExpect(status().isBadRequest())
+                //The status number in the answer should be 400
+                .andExpect(jsonPath("$.status").value(400))
+                //The short error name should be "BAD REQUEST".
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+
+                //The message should be the same one we set up above.
+                .andExpect(jsonPath("$.message").value("Source and destination accounts cannot be the same"));
+
+            //Verify: Make sure the service was called one time.
+            //This proves the request reached the service.
+            verify(transactionService, times(1))
+                    .createTransaction(any(TransactionCreateRequestDto.class));
+
+    }
+
+    //Test 14: Test unexpected exceptions(HTTP 500)
+    //A production API should also handle unexpected server-side errors gracefully.
+    @Test
+    void testCreateTransactionWithUnexpectedException() throws Exception
+    {
+        //Step 1: Arrange -- Build the request that we will send
+        TransactionCreateRequestDto requestDto = new TransactionCreateRequestDto();
+
+        //Money comes from account 1
+        requestDto.setFromAccountId(1L);
+        //Money goes to account 2
+        requestDto.setToAccountId(2L);
+
+        //The amount is 500.00
+        requestDto.setAmount(new BigDecimal("500.00"));
+
+        //A short note for the transfer.
+        requestDto.setDescription("Test transfer");
+
+        //Fake setup: when the service is called, pretend it says no.
+        //It throws an error with a message that explains the problem.
+        when(transactionService.createTransaction(any(TransactionCreateRequestDto.class)))
+                .thenThrow(new RuntimeException("Database connection failed"));
+
+        //Step 2 & 3: Act & Assert
+        //Send the request and check the answer.
+        //The body is the request object turned into JSON text.
+        mockMvc.perform(post("/api/transactions/createTransaction")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(requestDto)))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.status").value(500))
+                .andExpect(jsonPath("$.error").value("Internal Server Error"))
+                .andExpect(jsonPath("$.message").value("Something went wrong. Please try again later"));
+
+        //Step 4: Verify
+        verify(transactionService, times(1))
+                .createTransaction(any(TransactionCreateRequestDto.class));
+
+    }
+
+    //Test 15: Add a proper error-handling test for malformed JSON.
+    /*
+    For example, a request containing:
+    {
+      "fromAccountId": "invalid",
+      "toAccountId": 2,
+      "amount": 500.00
+    }
+
+    Spring should reject this before calling the service.
+    * */
+    @Test
+    void testCreateTransactionWithInvalidJsonDataType() throws Exception {
+
+        // Arrange
+        String invalidJson = """
+            {
+                "fromAccountId": "invalid",
+                "toAccountId": 2,
+                "amount": 500.00,
+                "description": "Test transfer"
+            }
+            """;
+
+        // Act & Assert
+        mockMvc.perform(post("/api/transactions/createTransaction")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(invalidJson))
+                .andExpect(status().isBadRequest());
+
+        // Verify
+        verifyNoInteractions(transactionService);
+    }
+
+    //Test 16: Verify that a request without a missing JSON body returns HTTP 400.
+    //This checks that the API rejects requests without a body.
+    @Test
+    void testCreateTransactionWithMissingRequestBody() throws Exception
+    {
+        //Act & Assert
+        mockMvc.perform(post("/api/transactions/createTransaction")
+                .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest());
+
+        //Verify
+        verifyNoInteractions(transactionService);
+    }
+
 }
