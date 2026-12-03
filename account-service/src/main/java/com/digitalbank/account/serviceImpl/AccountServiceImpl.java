@@ -204,4 +204,104 @@ We preserve the account record and its history for audit and financial reconcili
         }
         accountJdbcRepository.closeAccount(accountId);
     }
+
+    @Override
+    public int debitAccount(Long accountId, BigDecimal amount)
+    {
+        //Check that the account number is real (not null, not 0 or below).
+        if(accountId == null || accountId <=0)
+        {
+            throw new IllegalArgumentException("Invalid account id");
+        }
+
+        //Check that the amount is a real positive number
+        if(amount ==null || amount.compareTo(BigDecimal.ZERO) <= 0)
+        {
+            throw new IllegalArgumentException("Debit amount must be greater than zero");
+        }
+
+        //Ask the DB to take the money and return number of rows.
+        int updatedRows = accountJdbcRepository.debitAccount(accountId, amount);
+
+        //If no rows changed, the money was not taken.
+        //The account is missing, not active, or does not have enough balance.
+        //We stop with an error, so the transfer does not go on.
+        if(updatedRows == 0)
+        {
+            throw new IllegalArgumentException("Account not found, not active, or not enough balance");
+        }
+
+        //Return the number of changed rows(1)
+        return updatedRows;
+    }
+
+    @Override
+    public int creditAccount(Long accountId, BigDecimal amount)
+    {
+        //Check that the account number is real (not null, not 0 or below)
+        if(accountId == null || accountId <=0)
+        {
+            throw new IllegalArgumentException("Invalid account id");
+        }
+
+        //Check that the amount is a real positive number.
+        if(amount==null || amount.compareTo(BigDecimal.ZERO)<=0)
+        {
+            throw new IllegalArgumentException("Credit amount must be greater than zero");
+        }
+
+        //Ask the DB to add money and return number of rows.
+        int updatedRows = accountJdbcRepository.creditAccount(accountId, amount);
+
+        //If no rows changed, the money was not added.
+        //The account is missing, or not active.
+        //We stop with an error, so the debit gets rolled back.
+        if(updatedRows == 0)
+        {
+            throw new IllegalArgumentException("Account not found or not active");
+        }
+
+        //Return the number of changed rows
+        return updatedRows;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void transferAmount(Long fromAccountId, Long toAccountId, BigDecimal amount) {
+        //Check the source account number.
+        //It must have a value and must be greater than zero.
+        if (fromAccountId == null || fromAccountId <= 0) {
+            throw new IllegalArgumentException("Invalid source account ID");
+        }
+
+        //Check the destination account number.
+        //It must have a value and must be greater than zero.
+        if (toAccountId == null || toAccountId <= 0)
+        {
+            throw new IllegalArgumentException("Invalid destination account ID");
+        }
+
+        //The money cannot go from an account to the same account.
+        if(fromAccountId.equals(toAccountId))
+        {
+            throw new IllegalArgumentException("Source and destination accounts cannot be the same");
+        }
+        //The amount must have a value and must be more than 0.
+        if(amount==null || amount.compareTo(BigDecimal.ZERO)<=0)
+        {
+            throw new IllegalArgumentException("Transfer amount must be greater than zero");
+        }
+
+        //Step 1: Debit the source account
+        //If this fails, an error is thrown and nothing is saved.
+        debitAccount(fromAccountId, amount);
+
+        //Step 2: Credit the destination account
+        //If this fails, the error makes the whole transfer rollback, so the money debited in Step 1 comes back too.
+        creditAccount(toAccountId, amount);
+
+        /*--------- No partial transfer -----------*/
+    }
+
+
 }

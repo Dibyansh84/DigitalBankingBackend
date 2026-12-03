@@ -1,0 +1,12 @@
+#This is a configuration file for integration testing
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/digital_banking_test
+    username: postgres
+    password: root
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: true
