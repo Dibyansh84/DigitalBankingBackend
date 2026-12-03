@@ -108,4 +108,53 @@ public class AccountJdbcRepository {
 
         return jdbcTemplate.queryForObject(sql, params, BigDecimal.class);
     }
+
+    public int debitAccount(Long accountId, BigDecimal amount)
+    {
+        //The SQL takes money out of one account
+        //It only works if all three checks below are true.
+        String sql = """
+                UPDATE accounts
+                SET balance = balance - :amount
+                WHERE id = :accountId
+                AND account_status = 'ACTIVE'
+                AND balance >= :amount
+                """;
+        //We put the values into a small box.
+        //The box fails in the :accountId and :amount spots in the SQL.
+        MapSqlParameterSource params = new MapSqlParameterSource();
+        params.addValue("accountId", accountId);
+        params.addValue("amount", amount);
+
+        //Run the SQL.
+        //The return value is how many rows changed.
+        //1 means the money was taken.
+        //0 means it was not taken. The account was missing, not active.
+        //or did not have money.
+        return jdbcTemplate.update(sql, params);
+    }
+
+
+    public int creditAccount(Long accountId, BigDecimal amount)
+    {
+        //This SQL adds money to one account.
+        //It only works if the account is active.
+        String sql = """
+                UPDATE accounts
+                SET balance = balance + :amount
+                WHERE id = :accountId
+                AND account_status = 'ACTIVE'
+                """;
+
+        //We put the values into a small box.
+        MapSqlParameterSource params = new MapSqlParameterSource();
+        params.addValue("accountId", accountId);
+        params.addValue("amount", amount);
+
+        //Run the SQL
+        //The return value is how many rows changed.
+        //1 means the money was added.
+        //0 means it was not added. The account was missing or not active.
+        return jdbcTemplate.update(sql, params);
+    }
 }

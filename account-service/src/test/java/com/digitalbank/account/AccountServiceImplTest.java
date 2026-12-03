@@ -729,5 +729,92 @@ we’ll address that separately when we work on transaction reliability.*/
 
     }
 
+    //Test: Successful Fund Transfer
+    @Test
+    void testTransferAmountSuccessfully()
+    {
+        //Arrange: set up the source account, destination account, and transfer amount
+        Long fromAccountId = 1L;
+        Long toAccountId = 2L;
+        BigDecimal amount = new BigDecimal("1000.00");
 
+        //Fake setup: Pretend the take-out from account 1 worked.
+        //The mock returns 1, which means one row changed.
+        //Without this the mock returns 0 and the service throws an error.
+        when(accountJdbcRepository.debitAccount(fromAccountId, amount)).thenReturn(1);
+
+        //Fake setup: Pretend the add-in account to account 2 worked.
+        when(accountJdbcRepository.creditAccount(toAccountId, amount)).thenReturn(1);
+
+        //Act: Call the real transfer method
+        // Perform the transfer through the service layer
+        //The service is expected to debit the source and credit the destination
+        accountServiceImpl.transferAmount(fromAccountId, toAccountId, amount);
+
+        //Assert: verify the repository interactions
+
+        //Confirm debit account was called exactly once on the source account with the transfer amount
+        verify(accountJdbcRepository, times(1)).debitAccount(fromAccountId, amount);
+
+        //Confirm credit account was called exactly once on the destination account with the same amount
+        verify(accountJdbcRepository, times(1)).creditAccount(toAccountId, amount);
+    }
+
+    //Test: Debit failure -- credit must not execute
+    @Test
+    void testTransferAmountWithDebitFails()
+    {
+        //Arrange: set up the source account, destination account, and transfer amount
+        Long fromAccountId = 1L;
+        Long toAccountId = 2L;
+        BigDecimal amount = new BigDecimal("1000.00");
+
+        //Fake setup: Make the debit step fail by returning 0 rows updated for the source account
+        when(accountJdbcRepository.debitAccount(fromAccountId, amount)).thenReturn(0);
+
+        //Act & Assert: run the transfer and check that it throws an error.
+        assertThrows(IllegalArgumentException.class,
+                ()-> accountServiceImpl.transferAmount(fromAccountId, toAccountId, amount));
+
+        //Verify: Check that the debit was tried exactly once.
+        verify(accountJdbcRepository, times(1)).debitAccount(fromAccountId, amount);
+
+        //Make sure the destination account was never credited, since the debit failed
+        // Credit must not be called if debit fails.
+        verify(accountJdbcRepository, never()).creditAccount(anyLong(), any(BigDecimal.class));
+    }
+
+    //Test: Credit failure: exception should propagate
+    @Test
+    void testTransferAmountWhenCreditFails()
+    {
+        //Arrange: set up the source account, destination account, and transfer amount
+        Long fromAccountId = 1L;
+        Long toAccountId = 2L;
+        BigDecimal amount = new BigDecimal("1000.00");
+
+        //Debit step works: pretend 1 row was updated for the source account
+        when(accountJdbcRepository.debitAccount(fromAccountId, amount)).thenReturn(1);
+
+        //Credit step fails: pretend 0 rows were updated for the destination account
+        when(accountJdbcRepository.creditAccount(toAccountId, amount)).thenReturn(0);
+
+        //Act & Assert: run the transfer and check that it throws an error
+        assertThrows(IllegalArgumentException.class,
+                ()-> accountServiceImpl.transferAmount(fromAccountId, toAccountId, amount));
+
+        //Verify: check that the debit was tried exactly once
+        verify(accountJdbcRepository, times(1)).debitAccount(fromAccountId, amount);
+
+        //Verify: check that the credit was tried exactly once
+        verify(accountJdbcRepository, times(1)).creditAccount(toAccountId, amount);
+
+        /*
+        What are we checking?
+        1. Debit succeeds.
+        2. Credit fails.
+        3. The exception propagates.
+        4. Both repository methods were called.
+        * */
+    }
 }
