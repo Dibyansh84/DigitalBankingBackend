@@ -6,4 +6,6 @@ import com.digitalbank.transaction.dto.TransactionResponseDto;
 public interface TransactionService
 {
     TransactionResponseDto createTransaction(TransactionCreateRequestDto requestDto);
+
+    TransactionResponseDto transferFunds(TransactionCreateRequestDto requestDto);
 }

@@ -25,4 +25,8 @@ public class TransactionCreateRequestDto
 
     @Size(max = 255, message = "Description cannot exceed 255 characters")
     private String description;
+
+    @NotNull(message = "Idempotency key is required")
+    @Size(max = 100, message = "Idempotency key cannot exceed 100 characters")
+    private String idempotencyKey;
 }
