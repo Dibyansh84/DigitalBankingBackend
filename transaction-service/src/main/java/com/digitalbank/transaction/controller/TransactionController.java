@@ -39,6 +39,20 @@ public class TransactionController
         return ResponseEntity.status(HttpStatus.CREATED).body(responseDto);
     }
 
+    //Add the transfer fund endpoint
+    @PostMapping("/transferFunds")
+    public ResponseEntity<TransactionResponseDto> transferFunds(@Valid @RequestBody TransactionCreateRequestDto requestDto)
+    {
+        //Execute the fund transfer or retrieve an existing transaction.
+        TransactionResponseDto responseDto = transactionService.transferFunds(requestDto);
 
+        //If the transaction is still being processed, return HTTP 202 Accepted instead of HTTP 200.
+        if("PENDING".equals(responseDto.getTransactionStatus()))
+        {
+            return ResponseEntity.accepted().body(responseDto);
+        }
 
+        //Completed transaction
+        return ResponseEntity.ok(responseDto);
+    }
 }

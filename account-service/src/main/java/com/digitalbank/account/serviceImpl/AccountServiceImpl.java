@@ -265,6 +265,7 @@ We preserve the account record and its history for audit and financial reconcili
         return updatedRows;
     }
 
+    //Here, both credit and debit operations or services are participating in the same DB transaction.
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void transferAmount(Long fromAccountId, Long toAccountId, BigDecimal amount) {

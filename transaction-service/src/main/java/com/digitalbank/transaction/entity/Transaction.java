@@ -4,6 +4,8 @@ import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.hibernate.generator.EventType;
+import org.hibernate.annotations.Generated;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -42,6 +44,17 @@ public class Transaction
     @Column(length = 255)
     private String description;
 
+    @Generated(event = EventType.INSERT)
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private OffsetDateTime createdAt;
+
+    /*
+    PostgreSQL generates created_at using DEFAULT CURRENT_TIMESTAMP.
+    insertable = false tells JPA not to insert a value for this field.
+    updatable = false tells JPA not to update it.
+    @Generated(event = EventType.INSERT) tells Hibernate to retrieve the database-generated value after insertion.
+    * */
+
+    @Column(name = "idempotency_key", unique = true, length = 100)
+    private String idempotencyKey;
 }

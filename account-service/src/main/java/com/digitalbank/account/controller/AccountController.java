@@ -1,9 +1,6 @@
 package com.digitalbank.account.controller;
 
-import com.digitalbank.account.dto.AccountCreateRequestDto;
-import com.digitalbank.account.dto.AccountPageResponseDto;
-import com.digitalbank.account.dto.AccountResponseDto;
-import com.digitalbank.account.dto.AccountUpdateRequestDto;
+import com.digitalbank.account.dto.*;
 import com.digitalbank.account.service.AccountService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -54,5 +51,26 @@ public class AccountController {
     {
         accountService.closeAccount(accountId);
         return ResponseEntity.ok("Account closed successfully");
+    }
+
+    //Fund transfer API
+    /*Why this endpoint?
+
+Transaction Service will call:
+
+POST http://account-service/api/accounts/transferAmount
+
+The request body will contain:
+{
+  "fromAccountId": 1,
+  "toAccountId": 2,
+  "amount": 500.00
+}*/
+    @PostMapping("/transferAmount")
+    public ResponseEntity<String> transferAmount(@Valid @RequestBody AccountTransferRequestDto requestDto)
+    {
+        accountService.transferAmount(requestDto.getFromAccountId(), requestDto.getToAccountId(), requestDto.getAmount());
+
+        return ResponseEntity.ok("Amount transferred successfully");
     }
 }
